@@ -47,7 +47,7 @@
   document.addEventListener('bam-open', () => openListeners.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }));
 
   function fileResult(r) {
-    if (!r || !r.ok) return null;
+    if (!r || !r.ok || (r.pdf == null && typeof r.text !== 'string')) return null;
     if (r.pdf) return { pdf: fromB64(r.pdf), name: r.name };
     return { text: r.text, name: r.name, backup: /\.bambackup$/i.test(r.fileName || '') };
   }
