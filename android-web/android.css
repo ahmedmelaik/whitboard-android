@@ -1,0 +1,39 @@
+/* BAM Board — تظبيطات التابلت (بتتحمّل بعد style.css) */
+html.android { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+html.android body { -webkit-touch-callout: none; overscroll-behavior: none; }
+/* شاشة الطلبة محتاجة نافذة تانية؛ على الأندرويد هتيجي بعدين (HDMI / Cast) */
+html.android #audienceBtn { display: none !important; }
+/* تحويل خط الإيد لسه شغال في الويندوز بس (ML Kit جاي بعدين) */
+html.android #hwrBtn, html.android #settingsModal .set-block:has(#hwrOn) { display: none !important; }
+/* زراير أكبر شوية للمس */
+@media (pointer: coarse) {
+  html.android .tool { min-height: 40px; }
+  html.android .btn { min-height: 38px; }
+}
+
+/* ===== الشريط اللي فوق على التابلت =====
+   في الويندوز الشريط عرضه ~1320px، أعرض من معظم شاشات التابلت، فكان زرار ملء الشاشة وإخفاء القايمة بيقعوا برا الشاشة.
+   هنا: أيقونات بس من غير كلام، المجموعة الشمال (تراجع/زووم/الإعدادات/إخفاء/ملء الشاشة) دايماً ظاهرة،
+   والمجموعة اليمين (جديد/هيستوري/باك أب/...) بتتسحب بالصباع لو الشاشة ضيقة. */
+html.android #topbar { gap: 6px; padding: 5px 8px; }
+html.android #topbar .brand-name,
+html.android #topbar .btn > span:not(.rec-dot) { display: none; }
+html.android #topbar .btn { padding: 8px; }
+html.android #topbar .btn svg { width: 22px; height: 22px; }
+html.android #topbar .sep { margin: 0 3px; }
+html.android #topbar .group:first-child {
+  flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x;
+}
+html.android #topbar .group:first-child::-webkit-scrollbar { display: none; }
+html.android #topbar .group:first-child > * { flex-shrink: 0; }
+html.android #topbar .group:last-child { flex-shrink: 0; }
+html.android .save-state { min-width: 0; font-size: 11px; }
+html.android .doc-name { flex: 0 1 220px; min-width: 70px; font-size: 14px; }
+html.android .zoom-label { min-width: 50px; }
+/* شاشة ضيقة (التابلت بالطول): نشيل أزرار الزووم (الزووم بالصباعين) واسم السبورة يصغر */
+@media (max-width: 860px) {
+  html.android #topbar [data-action="zoom-in"], html.android #topbar [data-action="zoom-out"] { display: none; }
+  html.android #topbar .group:last-child .sep:first-of-type { display: none; }
+  html.android .doc-name { flex-basis: 140px; min-width: 60px; }
+  html.android .save-state { display: none; }
+}
