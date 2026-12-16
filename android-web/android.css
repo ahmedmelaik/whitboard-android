@@ -1,0 +1,12 @@
+/* BAM Board — تظبيطات التابلت (بتتحمّل بعد style.css) */
+html.android { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+html.android body { -webkit-touch-callout: none; overscroll-behavior: none; }
+/* شاشة الطلبة محتاجة نافذة تانية؛ على الأندرويد هتيجي بعدين (HDMI / Cast) */
+html.android #audienceBtn { display: none !important; }
+/* تحويل خط الإيد لسه شغال في الويندوز بس (ML Kit جاي بعدين) */
+html.android #hwrBtn, html.android #settingsModal .set-block:has(#hwrOn) { display: none !important; }
+/* زراير أكبر شوية للمس */
+@media (pointer: coarse) {
+  html.android .tool { min-height: 40px; }
+  html.android .btn { min-height: 38px; }
+}
