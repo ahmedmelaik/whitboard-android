@@ -76,3 +76,52 @@
     else call('exit');
   });
 })();
+
+/* ---------- سكرين شوت ----------
+   زرار في "إضافات للشرح" بياخد صورة للي ظاهر في السبورة (نفس رسم التسجيل: الصفحات والمسطرة والستارة...)
+   ويحفظها في الجاليري: Pictures/BAM Board. */
+(function () {
+  'use strict';
+  if (!window.native || window.native.platform !== 'android') return;
+  const call = (m, o) => window.Capacitor.nativePromise('BamNative', m, o || {});
+  const grid = document.querySelector('#toolbar .tools.extra');
+  if (!grid) return;
+  const btn = document.createElement('button');
+  btn.className = 'tool';
+  btn.dataset.action = 'screenshot';
+  btn.title = 'صورة للسبورة اللي ظاهرة، بتتحفظ في الجاليري';
+  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg><span>سكرين شوت</span>';
+  grid.insertBefore(btn, grid.firstChild);
+
+  function flash() {
+    const f = document.createElement('div');
+    f.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:.55;z-index:9999;pointer-events:none;transition:opacity .35s';
+    document.body.appendChild(f);
+    requestAnimationFrame(() => requestAnimationFrame(() => { f.style.opacity = '0'; }));
+    setTimeout(() => f.remove(), 450);
+  }
+
+  async function screenshot() {
+    const vr = viewport.getBoundingClientRect();
+    const k = Math.min(window.devicePixelRatio || 1, 2);
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(vr.width * k);
+    cv.height = Math.round(vr.height * k);
+    drawRecFrame(cv);
+    flash();
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');
+    const name = `BAM Board ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())}.png`;
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    try {
+      const r = await call('saveImage', { name, data: btoa(s) });
+      if (r && r.ok) { toast('اتحفظت في الجاليري ✓ (Pictures/BAM Board)', 2600); return; }
+      // أندرويد 9 وأقدم: نسأل فين تتحفظ
+      const r2 = await window.native.saveFile(name, [], bytes);
+      if (r2 && r2.ok) toast('اتحفظت ✓', 2000);
+    } catch (e) { console.error(e); toast('مقدرتش أحفظ الصورة'); }
+  }
+  actions.screenshot = screenshot;
+})();
