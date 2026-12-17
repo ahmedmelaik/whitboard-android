@@ -588,10 +588,51 @@ Object.assign(actions, {
   'link-remove': () => { if (S.sel) setLinkOnSelection(null); $('#linkModal').classList.add('hidden'); },
   'close-link': () => $('#linkModal').classList.add('hidden'),
   'grading': startGrading,
+  'screenshot': takeScreenshot,
   'hwr': convertHandwriting,
   'settings': openSettings,
   'close-settings': () => $('#settingsModal').classList.add('hidden'),
 });
+
+/* =========================================================
+   لقطة شاشة: الجزء الظاهر من السبورة (من غير الأدوات)
+   ========================================================= */
+async function takeScreenshot() {
+  const vr = host.getBoundingClientRect();
+  const k = window.devicePixelRatio || 1;
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(vr.width * k); cv.height = Math.round(vr.height * k);
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = isDark(curPage().color) ? '#16112b' : '#e9e6f5';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(k, 0, 0, k, -vr.left * k, -vr.top * k);
+  for (const p of S.pages) {
+    const d = dom.get(p.id);
+    if (!d || !d.active || d.wrap.style.display === 'none') continue;
+    for (const c of [d.bg, d.ink]) {
+      const r = c.getBoundingClientRect();
+      if (r.bottom < vr.top || r.top > vr.bottom) continue;
+      ctx.drawImage(c, r.left, r.top, r.width, r.height);
+    }
+  }
+  const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+  let copied = false;
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch { /* ignore */ }
+  const t = new Date(), z = (n) => String(n).padStart(2, '0');
+  const name = `لقطة ${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())} ${z(t.getHours())}-${z(t.getMinutes())}-${z(t.getSeconds())}.png`;
+  if (window.native && window.native.saveShot) {
+    await window.native.saveShot(name, new Uint8Array(await blob.arrayBuffer()));
+    toast((copied ? 'اتنسخت واتحفظت في ' : 'اتحفظت في ') + 'الصور ← BAM Board ✓', 3000);
+  } else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(copied ? 'اتنسخت واتحفظت ✓' : 'اتحفظت ✓');
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyS') { e.preventDefault(); e.stopImmediatePropagation(); takeScreenshot(); }
+}, true);
 
 const MODALS2 = ['#libraryModal', '#stickersModal', '#linkModal', '#settingsModal'];
 for (const id of MODALS2) {

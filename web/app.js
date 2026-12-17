@@ -2264,10 +2264,17 @@ function redo() {
    ========================================================= */
 
 // في Electron بنحفظ ملفات على الجهاز، وفي المتصفح بنستخدم localStorage
+// mtime = وقت آخر تعديل على الجهاز. لو السبورة جاية من المزامنة (_keep) بتحتفظ بوقتها الأصلي
+function keepMtime(meta) {
+  const m = { ...meta, mtime: meta._keep && meta.mtime ? meta.mtime : Date.now() };
+  delete m._keep;
+  return m;
+}
 const localStore = {
   async list() { try { return JSON.parse(localStorage.getItem('bam-index')) || []; } catch { return []; } },
   async load(id) { return localStorage.getItem('bam-board-' + id); },
   async save(meta, text) {
+    meta = keepMtime(meta);
     localStorage.setItem('bam-board-' + meta.id, text);
     const idx = (await this.list()).filter((m) => m.id !== meta.id);
     idx.push(meta);
@@ -2277,7 +2284,7 @@ const localStore = {
   async meta(meta) {
     const idx = await this.list();
     const i = idx.findIndex((m) => m.id === meta.id);
-    if (i >= 0) idx[i] = { ...idx[i], ...meta };
+    if (i >= 0) idx[i] = { ...idx[i], ...meta, mtime: Date.now() };
     localStorage.setItem('bam-index', JSON.stringify(idx));
     return true;
   },
@@ -2359,6 +2366,7 @@ async function saveCurrent(full = false) {
     try {
       await store.save(meta, JSON.stringify(serialize()));
       if (!dirty) setSaveState('saved');
+      if (window.cloudAfterSave) window.cloudAfterSave();
     } catch (err) {
       console.error(err);
       dirty = true;
@@ -2839,6 +2847,7 @@ async function renameBoard(m, name) {
 async function deleteBoard(m) {
   if (!(await confirmDialog(`تحذف "${m.name}" نهائياً؟ مش هتقدر ترجّعها (إلا لو عندك باك أب).`, 'حذف'))) return;
   await store.remove(m.id);
+  if (window.cloudOnDelete) window.cloudOnDelete(m.id);
   if (m.id === S.boardId) {
     const rest = (await store.list()).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     dirty = false;
