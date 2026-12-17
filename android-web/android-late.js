@@ -60,6 +60,8 @@
   });
   document.addEventListener('bam-resume', () => {
     try { if (typeof runSync === 'function') runSync(false); } catch (e) { console.error(e); }
+    // حساب BAM Board (cloud.js): زامن أول ما البرنامج يرجع للشاشة
+    try { if (typeof scheduleCloudSync === 'function') scheduleCloudSync(800); } catch (e) { console.error(e); }
   });
 
   /* ---------- زرار الرجوع ----------
@@ -86,12 +88,16 @@
   const call = (m, o) => window.Capacitor.nativePromise('BamNative', m, o || {});
   const grid = document.querySelector('#toolbar .tools.extra');
   if (!grid) return;
-  const btn = document.createElement('button');
-  btn.className = 'tool';
-  btn.dataset.action = 'screenshot';
+  // من نسخة الويندوز 1.7.6 الزرار موجود في index.html؛ بنعمله بس لو مش موجود، وبنستخدم طريقة الأندرويد في الحالتين
+  if (!grid.querySelector('[data-action="screenshot"]')) {
+    const btn = document.createElement('button');
+    btn.className = 'tool';
+    btn.dataset.action = 'screenshot';
+    btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg><span>سكرين شوت</span>';
+    grid.insertBefore(btn, grid.firstChild);
+  }
+  const btn = grid.querySelector('[data-action="screenshot"]');
   btn.title = 'صورة للسبورة اللي ظاهرة، بتتحفظ في الجاليري';
-  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg><span>سكرين شوت</span>';
-  grid.insertBefore(btn, grid.firstChild);
 
   function flash() {
     const f = document.createElement('div');
@@ -124,4 +130,9 @@
     } catch (e) { console.error(e); toast('مقدرتش أحفظ الصورة'); }
   }
   actions.screenshot = screenshot;
+  // Ctrl+Shift+S من كيبورد خارجي بينادي takeScreenshot بتاعة الويندوز → نوجّهها لنفس طريقة الأندرويد
+  // على window (capture) عشان يسبق مستمع الويندوز اللي على document
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && e.code === 'KeyS') { e.preventDefault(); e.stopImmediatePropagation(); screenshot(); }
+  }, true);
 })();

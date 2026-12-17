@@ -229,7 +229,11 @@ public class BamNativePlugin extends Plugin {
                 call.reject("no id");
                 return;
             }
-            meta.put("mtime", System.currentTimeMillis());
+            // _keep: السبورة نازلة من حساب BAM Board ومعاها وقت تعديلها الأصلي، فنسيبه زي ما هو
+            // (لو غيّرناه الأجهزة هتفضل ترفع نفس السبورة لبعض). غير كده mtime = دلوقتي.
+            boolean keep = meta.optBoolean("_keep", false) && meta.optLong("mtime", 0) > 0;
+            meta.remove("_keep");
+            if (!keep) meta.put("mtime", System.currentTimeMillis());
             ensureDir();
             writeAtomic(boardFile(id), text);
             JSONArray idx = without(readIndex(), id);

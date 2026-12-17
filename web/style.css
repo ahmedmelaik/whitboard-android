@@ -391,10 +391,10 @@ body.recording #viewport { box-shadow: 0 0 0 2px rgba(255, 77, 109, .6); }
 .hcard.pinned { border-color: rgba(181, 156, 255, .55); }
 
 /* المزامنة */
-.sync-box { margin-top: 16px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--edge); background: var(--field); }
+.acct-box, .sync-box { margin-top: 16px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--edge); background: var(--field); }
 .sync-title { display: flex; align-items: center; gap: 8px; }
-.sync-title svg { width: 22px; height: 22px; color: var(--accent); }
-.sync-box .note { margin: 6px 0 10px; word-break: break-all; }
+.acct-box .sync-title svg, .sync-title svg { width: 22px; height: 22px; color: var(--accent); }
+.acct-box .note, .sync-box .note { margin: 6px 0 10px; word-break: break-all; }
 .sync-cands { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .sync-cand { justify-content: flex-start; gap: 10px; border: 1px solid var(--edge); text-align: start; }
 .sync-cand small { color: var(--muted); font-size: 11px; }
@@ -454,3 +454,18 @@ body.replaying #viewport { box-shadow: 0 0 0 2px var(--accent); }
 #eraserRing.obj { background: rgba(255, 120, 140, .25); }
 
 #saveState { cursor: pointer; }
+
+/* الحساب */
+#accountBtn { position: relative; }
+#accountBtn.on::after { content: ''; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; }
+#accountBtn.busy::after { background: var(--accent); animation: acctPulse 1s infinite alternate; }
+@keyframes acctPulse { from { opacity: .3; } to { opacity: 1; } }
+.acct-msg { min-height: 1.2em; margin: -4px 0 10px; font-size: 12.5px; color: #f87171; }
+.acct-msg.ok { color: var(--muted); }
+.acct-msg:empty { display: none; }
+#accountModal .row-btns { display: flex; gap: 8px; }
+#accountModal .row-btns .btn { flex: 1; justify-content: center; border: 1px solid var(--edge); }
+.link-btn { margin-top: 8px; font-size: 12.5px; padding: 4px 6px; color: var(--muted); }
+.link-btn.danger { color: #f87171; }
+#acctEmail { word-break: break-all; }
+.acct-box { margin-top: 0; }

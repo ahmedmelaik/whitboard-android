@@ -1,8 +1,8 @@
 {
   "name": "bam-board-android",
   "productName": "BAM Board",
-  "version": "1.0.2",
-  "webVersion": "1.7.5",
+  "version": "1.1.0",
+  "webVersion": "1.8.0",
   "description": "BAM Board — سبورة بيضاء للتابلت أندرويد",
   "author": "ahmedmelaik",
   "license": "MIT",
