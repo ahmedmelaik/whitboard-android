@@ -595,6 +595,35 @@ public class BamNativePlugin extends Plugin {
         });
     }
 
+    // سكرين شوت → الجاليري (Pictures/BAM Board). أندرويد 10+ من غير أي صلاحيات؛ الأقدم بيرجع ok:false والواجهة تسأل فين تحفظ
+    @PluginMethod
+    public void saveImage(PluginCall call) {
+        if (android.os.Build.VERSION.SDK_INT < 29) {
+            call.resolve(notOk());
+            return;
+        }
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, call.getString("name", "BAM Board.png"));
+            v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/BAM Board");
+            v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+            ContentResolver cr = getContext().getContentResolver();
+            Uri uri = cr.insert(android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+            if (uri == null) throw new IOException("insert failed");
+            try (OutputStream out = cr.openOutputStream(uri)) {
+                if (out == null) throw new IOException("open failed");
+                out.write(Base64.decode(call.getString("data", ""), Base64.DEFAULT));
+            }
+            v.clear();
+            v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+            call.resolve(ok());
+        } catch (Exception e) {
+            call.reject("image save failed: " + e.getMessage(), e);
+        }
+    }
+
     /* =========================================================
        فتح ملفات
        ========================================================= */
