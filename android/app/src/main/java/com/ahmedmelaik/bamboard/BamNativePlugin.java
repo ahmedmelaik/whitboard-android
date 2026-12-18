@@ -8,9 +8,12 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.documentfile.provider.DocumentFile;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -68,6 +71,10 @@ public class BamNativePlugin extends Plugin {
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
+        if (isAuthIntent(intent)) {
+            finishOAuth(intent.getData());
+            return;
+        }
         if (isOpenIntent(intent)) {
             pendingIntent = intent;
             bridge.triggerDocumentJSEvent("bam-open");
@@ -76,16 +83,95 @@ public class BamNativePlugin extends Plugin {
 
     @Override
     protected void handleOnPause() {
+        if (oauthCall != null) oauthLeft = true;
         bridge.triggerDocumentJSEvent("bam-pause");
     }
 
     @Override
     protected void handleOnResume() {
         bridge.triggerDocumentJSEvent("bam-resume");
+        // رجع للبرنامج من صفحة جوجل من غير رابط الرجوع (قفل الصفحة أو داس رجوع) = الدخول اتلغى.
+        // رابط الرجوع بيوصل في onNewIntent قبل onResume، فبنستنى شوية عشان ما نسبقهوش.
+        if (oauthCall != null && oauthLeft) {
+            final PluginCall c = oauthCall;
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (oauthCall == c) {
+                    oauthCall = null;
+                    JSObject r = new JSObject();
+                    r.put("error", "الدخول اتلغى");
+                    c.resolve(r);
+                }
+            }, 1200);
+        }
+    }
+
+    /* =========================================================
+       الدخول بجوجل (Supabase OAuth + PKCE)
+       الصفحة بتتفتح في Custom Tab (جوجل بيرفض الدخول جوه WebView)،
+       وبعد الدخول Supabase بيرجّع على com.ahmedmelaik.bamboard://auth-callback?code=...
+       ========================================================= */
+
+    static final String AUTH_SCHEME = "com.ahmedmelaik.bamboard";
+    static final String AUTH_HOST = "auth-callback";
+    private PluginCall oauthCall;
+    private boolean oauthLeft;
+
+    @PluginMethod
+    public void oauth(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!url.startsWith("https://")) {
+            call.reject("bad url");
+            return;
+        }
+        if (oauthCall != null) {
+            JSObject r = new JSObject();
+            r.put("error", "الدخول اتلغى");
+            oauthCall.resolve(r);
+        }
+        oauthCall = call;
+        oauthLeft = false;
+        call.setKeepAlive(true);
+        getActivity().runOnUiThread(() -> {
+            Uri uri = Uri.parse(url);
+            try {
+                new CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(getActivity(), uri);
+            } catch (Exception e) {
+                try {
+                    getActivity().startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception e2) {
+                    oauthCall = null;
+                    call.setKeepAlive(false);
+                    call.reject("مفيش متصفح على الجهاز يفتح صفحة الدخول");
+                }
+            }
+        });
+    }
+
+    private void finishOAuth(Uri data) {
+        PluginCall c = oauthCall;
+        oauthCall = null;
+        if (c == null) return; // البرنامج اتقفل وهو مستني، فالـ PKCE verifier راح: المستخدم يدوس دخول تاني
+        JSObject r = new JSObject();
+        String code = data.getQueryParameter("code");
+        if (code != null && !code.isEmpty()) r.put("code", code);
+        else {
+            String err = data.getQueryParameter("error_description");
+            if (err == null) err = data.getQueryParameter("error");
+            r.put("error", err != null ? err : "الدخول اتلغى");
+        }
+        c.setKeepAlive(false);
+        c.resolve(r);
+    }
+
+    private static boolean isAuthIntent(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return false;
+        Uri d = i.getData();
+        return AUTH_SCHEME.equals(d.getScheme()) && AUTH_HOST.equals(d.getHost());
     }
 
     private static boolean isOpenIntent(Intent i) {
         if (i == null || i.getAction() == null) return false;
+        if (isAuthIntent(i)) return false;
         if (Intent.ACTION_VIEW.equals(i.getAction())) return i.getData() != null;
         if (Intent.ACTION_SEND.equals(i.getAction())) return i.getParcelableExtra(Intent.EXTRA_STREAM) != null;
         return false;

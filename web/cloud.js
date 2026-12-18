@@ -1,5 +1,5 @@
 /* =========================================================
-   حساب BAM Board: دخول بالإيميل ومزامنة السبورات بين كل الأجهزة
+   حساب BAM Board: دخول بحساب جوجل ومزامنة السبورات بين كل الأجهزة
    (ويندوز وأندرويد وأي جهاز تاني بنفس الحساب)
 
    الخدمة: Supabase (Auth + جدول boards + Storage bucket اسمه boards).
@@ -102,29 +102,56 @@ async function cloudToken() {
 
 /* ---------- الدخول والخروج ---------- */
 
-async function cloudSignIn(email, password) {
-  const data = await cloudFetch('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password } });
-  cloudKeepSession(data);
-  // حساب جديد على الجهاز: نبدأ من غير معلومات قديمة عن الحذف
+// الدخول بجوجل (OAuth + PKCE):
+// - في الويندوز: المتصفح بيفتح، وبعد الدخول جوجل/Supabase بيرجّعوا على سيرفر صغير في البرنامج (127.0.0.1:47321)
+// - في المتصفح أو WebView من غير native.oauth: الصفحة نفسها بتروح لجوجل وترجع بـ ?code=
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function pkcePair() {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  return { verifier, challenge };
+}
+const authorizeUrl = (redirect, challenge) => cloudBase() + '/auth/v1/authorize?' + new URLSearchParams({
+  provider: 'google', redirect_to: redirect, code_challenge: challenge, code_challenge_method: 's256',
+});
+
+async function cloudExchange(code, verifier) {
+  const data = await cloudFetch('/auth/v1/token?grant_type=pkce', { method: 'POST', auth: false, body: { auth_code: code, code_verifier: verifier } });
+  if (!cloudKeepSession(data)) throw new Error('الدخول ما كملش، جرّب تاني');
   cloud.setState({ dels: [], last: null });
 }
 
-async function cloudSignUp(email, password) {
-  const data = await cloudFetch('/auth/v1/signup', { method: 'POST', auth: false, body: { email, password } });
-  if (data && data.access_token) { cloudKeepSession(data); cloud.setState({ dels: [], last: null }); return 'in'; }
-  // Supabase بيرجّع user من غير identities لو الإيميل متسجّل قبل كده
-  const u = (data && (data.user || data)) || {};
-  if (Array.isArray(u.identities) && !u.identities.length) throw new Error('الإيميل ده عليه حساب بالفعل، ادخل بيه');
-  return 'confirm';
+async function cloudGoogle() {
+  const { verifier, challenge } = await pkcePair();
+  if (window.native && window.native.oauth) {
+    const r = await window.native.oauth(authorizeUrl(window.native.oauthRedirect || 'http://127.0.0.1:47321/callback', challenge));
+    if (!r || r.error) throw new Error(r && r.error ? r.error : 'الدخول اتلغى');
+    await cloudExchange(r.code, verifier);
+    return true;
+  }
+  sessionStorage.setItem('bam-pkce', verifier);
+  location.href = authorizeUrl(location.href.split(/[?#]/)[0], challenge);
+  return false;
+}
+
+// لو الصفحة راجعة من جوجل بـ ?code= (المتصفح / الأندرويد)
+async function cloudCatchRedirect() {
+  const q = new URLSearchParams(location.search);
+  const code = q.get('code'), verifier = sessionStorage.getItem('bam-pkce');
+  if (!code && !q.get('error')) return;
+  history.replaceState(null, '', location.pathname);
+  sessionStorage.removeItem('bam-pkce');
+  if (!code || !verifier) { toast('الدخول بجوجل اتلغى', 2600); return; }
+  try {
+    await cloudExchange(code, verifier);
+    toast('دخلت ✓ بيزامن السبورات...', 2400);
+    runCloudSync(true);
+  } catch (err) { toast('الدخول فشل: ' + err.message, 3500); }
 }
 
 async function cloudSignOut() {
   try { await cloudFetch('/auth/v1/logout', { method: 'POST' }); } catch { /* حتى لو مفيش نت */ }
   cloud.setState({ session: null, dels: [], last: null });
-}
-
-async function cloudReset(email) {
-  await cloudFetch('/auth/v1/recover', { method: 'POST', auth: false, body: { email } });
 }
 
 // حذف الحساب نهائياً (مطلوب لجوجل بلاي): الملفات من Storage، وبعدين الحساب نفسه والجدول (cascade)
@@ -302,56 +329,25 @@ function openAccount() {
   refreshCloudUI();
   $('#acctMsg').textContent = '';
   $('#accountModal').classList.remove('hidden');
-  if (cloud.configured() && !cloud.user()) setTimeout(() => $('#acctEmailIn').focus(), 50);
 }
 
-function acctInputs() {
-  const email = $('#acctEmailIn').value.trim();
-  const pass = $('#acctPassIn').value;
-  if (!/^\S+@\S+\.\S+$/.test(email)) { acctMsg('اكتب الإيميل صح'); return null; }
-  return { email, pass };
-}
 function acctMsg(t, ok) { const el = $('#acctMsg'); el.textContent = t; el.classList.toggle('ok', !!ok); }
-
-async function acctDo(fn) {
-  const btns = $$('#acctOut .btn');
-  btns.forEach((b) => (b.disabled = true));
-  try { await fn(); } catch (err) { acctMsg(err.message || String(err)); } finally { btns.forEach((b) => (b.disabled = false)); }
-}
 
 Object.assign(actions, {
   'account': openAccount,
   'close-account': () => $('#accountModal').classList.add('hidden'),
-  'acct-signin': () => acctDo(async () => {
-    const v = acctInputs(); if (!v) return;
-    if (!v.pass) { acctMsg('اكتب الباسورد'); return; }
-    acctMsg('بيدخل...', true);
-    await cloudSignIn(v.email, v.pass);
-    $('#acctPassIn').value = '';
-    acctMsg('');
-    refreshCloudUI();
-    toast('دخلت ✓ بيزامن السبورات...', 2400);
-    runCloudSync(true);
-  }),
-  'acct-signup': () => acctDo(async () => {
-    const v = acctInputs(); if (!v) return;
-    if (v.pass.length < 6) { acctMsg('الباسورد لازم يكون 6 حروف أو أكتر'); return; }
-    acctMsg('بيعمل الحساب...', true);
-    const r = await cloudSignUp(v.email, v.pass);
-    if (r === 'in') {
-      $('#acctPassIn').value = '';
+  'acct-google': async () => {
+    const btn = $('#acctGoogleBtn');
+    btn.disabled = true;
+    acctMsg('كمّل الدخول في المتصفح اللي اتفتح، وبعدين ارجع هنا...', true);
+    try {
+      if (!(await cloudGoogle())) return; // الصفحة بتتنقل لجوجل
       acctMsg('');
       refreshCloudUI();
-      toast('الحساب اتعمل ✓', 2400);
+      toast('دخلت ✓ بيزامن السبورات...', 2400);
       runCloudSync(true);
-    } else acctMsg('بعتنالك رسالة على الإيميل. دوس على الرابط اللي فيها، وبعدين ارجع هنا ودوس "دخول".', true);
-  }),
-  'acct-reset': () => acctDo(async () => {
-    const email = $('#acctEmailIn').value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(email)) { acctMsg('اكتب الإيميل الأول، وبعدين دوس "نسيت الباسورد"'); return; }
-    await cloudReset(email);
-    acctMsg('لو الإيميل ده عليه حساب، هتجيلك رسالة فيها رابط لتغيير الباسورد.', true);
-  }),
+    } catch (err) { acctMsg(err.message || String(err)); } finally { btn.disabled = false; }
+  },
   'acct-sync': () => runCloudSync(true),
   'acct-delete': async () => {
     if (!(await confirmDialog('تحذف الحساب نهائياً؟ كل السبورات اللي على الحساب هتتمسح من السيرفر ومش هتقدر ترجّعها. السبورات اللي على الجهاز ده هتفضل موجودة عليه.', 'حذف الحساب'))) return;
@@ -374,10 +370,10 @@ $('#accountModal').addEventListener('pointerdown', (e) => { if (e.target === $('
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('#accountModal').classList.contains('hidden')) { $('#accountModal').classList.add('hidden'); e.stopImmediatePropagation(); }
 }, true);
-$('#acctPassIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') actions['acct-signin'](); });
 
 window.addEventListener('load', () => {
   refreshCloudUI();
+  if (cloud.configured()) cloudCatchRedirect();
   if (cloud.configured() && cloud.user()) setTimeout(() => runCloudSync(false), 1500);
   setInterval(() => runCloudSync(false), 60 * 1000);
   window.addEventListener('focus', () => scheduleCloudSync(800));

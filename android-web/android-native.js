@@ -71,6 +71,9 @@
     displays: async () => 1,
     openUrl: (url) => { if (/^https?:\/\//i.test(url)) call('openUrl', { url }); },
     version: async () => (await call('version')).version,
+    // الدخول بجوجل: Custom Tab + رابط رجوع للبرنامج (cloud.js بيستخدمهم). لازم الرابط ده يكون في Supabase ← Redirect URLs
+    oauth: (url) => call('oauth', { url }),
+    oauthRedirect: 'com.ahmedmelaik.bamboard://auth-callback',
     sync: {
       get: () => call('syncGet'),
       set: (dir) => call('syncSet', { dir: dir == null ? null : String(dir) }),
