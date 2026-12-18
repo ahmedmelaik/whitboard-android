@@ -23,6 +23,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- الرجوع من صفحة الدخول بجوجل (Supabase بيرجّع على الرابط ده) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.ahmedmelaik.bamboard" android:host="auth-callback" />
+            </intent-filter>
+
             <!-- فتح ملفات .board و .bambackup و PDF من الملفات أو واتساب أو درايف -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

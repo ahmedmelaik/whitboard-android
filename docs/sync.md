@@ -1,11 +1,13 @@
 # المزامنة بين التابلت والويندوز
 
-## الطريقة الأساسية من أندرويد 1.1.0: حساب BAM Board (إيميل وباسورد)
+## الطريقة الأساسية: حساب BAM Board (الدخول بجوجل من أندرويد 1.2.0)
 
 - نفس كود الويندوز 1.8.0 بالظبط: `web/cloud.js` + `web/cloud-config.js` (Supabase). زرار الحساب فوق ← دخول بنفس الإيميل على الويندوز والتابلت، والسبورات بتتزامن لوحدها.
 - الأحدث يكسب بـ `rev = mtime || updated`. السبورة النازلة من الحساب بتيجي بـ `meta._keep = true`، و`storeSave` في `BamNativePlugin.java` بيسيب `mtime` بتاعها زي ما هو (غير كده الأجهزة تفضل ترفع نفس السبورة لبعض).
 - بتزامن: كل دقيقة، بعد الحفظ بـ 4 ثواني، ولما البرنامج يرجع للشاشة (`bam-resume` في `android-late.js`).
 - حذف الحساب من جوه البرنامج (مطلوب لجوجل بلاي).
+- **الدخول بجوجل:** `native.oauth(url)` في `BamNativePlugin.oauth` بيفتح صفحة Supabase في Custom Tab (جوجل بيرفض WebView)، وSupabase بيرجّع على `com.ahmedmelaik.bamboard://auth-callback?code=...` (intent-filter في AndroidManifest). لو المستخدم قفل الصفحة من غير ما يدخل، بيرجع `{ error }`.
+- **لازم** `com.ahmedmelaik.bamboard://auth-callback` يكون في Supabase ← Authentication ← URL Configuration ← Redirect URLs، وإلا Supabase هيرجّع على الـ Site URL بدل البرنامج.
 
 ## الطريقة القديمة: فولدر مشترك
 
